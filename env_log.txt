@@ -1,0 +1,119 @@
+
+========== 1. Create .env from .env.example (only if .env doesn't exist) ==========
+OLLAMA_URL=http://ollama:11434
+MODEL_NAME=llama3.2:1b
+CHROMA_PATH=/app/chroma_data
+COLLECTION_NAME=documents
+DOCS_DIRECTORY=docs
+MAX_RESULTS=3
+CONFIDENCE_THRESHOLD=1.0
+DEBUG=true
+
+========== 2. .env is ignored by git and docker ==========
+.gitignore:1:.env	.env
+4:.env
+5:venv
+
+========== 3. Rebuild and start with env_file: .env ==========
+ Image my-rag-pipeline-backend Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 532B done
+#1 DONE 0.0s
+
+#2 [internal] load build definition from Dockerfile
+#2 transferring dockerfile: 942B done
+#2 DONE 0.0s
+
+#3 [internal] load metadata for docker.io/library/python:3.11-slim
+#3 DONE 0.0s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 117B done
+#4 DONE 0.0s
+
+#5 [internal] load build context
+#5 transferring context: 9.78kB done
+#5 DONE 0.0s
+
+#6 [1/7] FROM docker.io/library/python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34
+#6 resolve docker.io/library/python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34 done
+#6 DONE 0.0s
+
+#7 [4/7] COPY requirements.txt .
+#7 CACHED
+
+#8 [2/7] WORKDIR /app
+#8 CACHED
+
+#9 [3/7] RUN apt-get update && apt-get install -y --no-install-recommends     build-essential     && rm -rf /var/lib/apt/lists/*
+#9 CACHED
+
+#10 [5/7] RUN pip install --no-cache-dir -r requirements.txt
+#10 CACHED
+
+#11 [6/7] COPY config.py my_rag.py my_rag_api.py ./
+#11 DONE 0.0s
+
+#12 [7/7] COPY docs/ ./docs/
+#12 DONE 0.0s
+
+#13 exporting to image
+#13 exporting layers 0.0s done
+#13 exporting manifest sha256:b844becbbd4bf72e61977ec6aa17ddbe966696647d3b98e69289b7b50d63e525 done
+#13 exporting config sha256:d6f8660e44f94a45a8bdcd2f1f8474c12fafedbbf57122bcbe2a26d151b3601e done
+#13 exporting attestation manifest sha256:db11082aea5283071f56dfaa9db7976edaf4247e42ef906be730270a2dacf800 done
+#13 exporting manifest list sha256:2381b870fce34869f5d6fab9c23fe10587107514d1a49eece8062643b64eaa15 done
+#13 naming to docker.io/library/my-rag-pipeline-backend:latest done
+#13 unpacking to docker.io/library/my-rag-pipeline-backend:latest done
+#13 DONE 0.1s
+
+#14 resolving provenance for metadata file
+#14 DONE 0.0s
+ Image my-rag-pipeline-backend Built 
+ Container my-rag-pipeline-ollama-1 Running 
+ Container my-rag-pipeline-backend-1 Recreate 
+ Container my-rag-pipeline-backend-1 Recreated 
+ Container my-rag-pipeline-backend-1 Starting 
+ Container my-rag-pipeline-backend-1 Started 
+
+========== 4. Config the backend loaded (DEBUG=true prints it on startup) ==========
+backend-1  | === Config ===
+backend-1  |   OLLAMA_URL = http://ollama:11434
+backend-1  |   MODEL_NAME = llama3.2:1b
+backend-1  |   CHROMA_PATH = /app/chroma_data
+backend-1  |   COLLECTION_NAME = documents
+backend-1  |   DOCS_DIRECTORY = docs
+backend-1  |   MAX_RESULTS = 3
+backend-1  |   CONFIDENCE_THRESHOLD = 1.0
+backend-1  |   DEBUG = True
+backend-1  | INFO:     192.168.65.1:56007 - "GET / HTTP/1.1" 200 OK
+
+========== 5. Model before the change ==========
+{"message":"RAG API running","model":"llama3.2:1b","docs":"/docs"}
+{"status":"healthy","chromadb":true,"ollama":"connected","model_available":true,"ollama_url":"http://ollama:11434","documents":44}
+
+========== 6. Change MODEL_NAME in .env and restart the backend ==========
+MODEL_NAME=llama3.2:3b
+ Container my-rag-pipeline-ollama-1 Running 
+ Container my-rag-pipeline-backend-1 Recreate 
+ Container my-rag-pipeline-backend-1 Recreated 
+ Container my-rag-pipeline-backend-1 Starting 
+ Container my-rag-pipeline-backend-1 Started 
+{"message":"RAG API running","model":"llama3.2:3b","docs":"/docs"}
+{"status":"degraded","chromadb":true,"ollama":"connected","model_available":false,"ollama_url":"http://ollama:11434","documents":44}
+(model_available is false because llama3.2:3b is not pulled - the point is that the app picked up the new name without a rebuild)
+
+========== 7. Change it back and restart ==========
+MODEL_NAME=llama3.2:1b
+ Container my-rag-pipeline-ollama-1 Running 
+ Container my-rag-pipeline-backend-1 Recreate 
+ Container my-rag-pipeline-backend-1 Recreated 
+ Container my-rag-pipeline-backend-1 Starting 
+ Container my-rag-pipeline-backend-1 Started 
+{"status":"healthy","chromadb":true,"ollama":"connected","model_available":true,"ollama_url":"http://ollama:11434","documents":44}
+
+========== 8. The app still answers with the settings from .env ==========
+{"answer":"You can keep values between re-runs in Streamlit by using `st.session_state`. You initialize a value once with `if \"count\" not in st.session_state:` and then read and change it like a dictionary.","sources":[{"text":"# Streamlit\n## How Streamlit Works\nStreamlit turns a Python script i
+
+
+========== Done ==========

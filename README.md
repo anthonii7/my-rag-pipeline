@@ -177,3 +177,34 @@ How it is set up:
 | Document count after restart | **44** - the data survived in the `chroma_data` volume |
 
 The slow part was the first run only: downloading the `ollama/ollama` image and the 1.3 GB model at about 2 MB/s. The container can't see the model my Ollama app already has, so it needs its own copy - but because it is in a volume, it never downloads again.
+
+## Configuration (`config.py` + `.env`)
+
+All settings live in one `Settings` class in `config.py`. Each one is read from an environment variable with a default that works locally:
+
+| Setting | Default (local) | In Docker Compose (`.env`) |
+|---|---|---|
+| `OLLAMA_URL` | `http://localhost:11434` | `http://ollama:11434` |
+| `MODEL_NAME` | `llama3.2:1b` | `llama3.2:1b` |
+| `CHROMA_PATH` | `./rag_api_db` | `/app/chroma_data` (the volume) |
+| `COLLECTION_NAME` | `documents` | `documents` |
+| `DOCS_DIRECTORY` | `docs` | `docs` |
+| `MAX_RESULTS` | `3` | `3` - default `n_results` for `/ask` |
+| `CONFIDENCE_THRESHOLD` | `1.0` | `1.0` - default `max_distance` for `/ask` |
+| `DEBUG` | `false` | `true` - prints the loaded config on startup |
+
+- `.env.example` documents every setting (no secrets). Copy it to `.env` to run: `cp .env.example .env`
+- `.env` is in both `.gitignore` and `.dockerignore`, so it never goes to GitHub or into the image
+- `docker-compose.yml` loads it with `env_file: .env`
+
+`env_test.sh` checks all of it. My output is in [env_log.txt](env_log.txt):
+
+| Check | Result |
+|---|---|
+| `.env` ignored | `git check-ignore` matched `.gitignore:1:.env`, and `.dockerignore` lists `.env` |
+| Config loaded in the container | `DEBUG=true` printed all 8 settings from `.env` in `docker compose logs backend` |
+| Before the change | `/` reported `llama3.2:1b`, `/health` healthy with 44 documents |
+| Changed `MODEL_NAME=llama3.2:3b` in `.env`, restarted **without rebuilding** | `/` reported `llama3.2:3b`. `/health` showed `model_available: false` because that model isn't pulled - which shows the app really used the new name |
+| Changed it back and restarted | `healthy` again, and `/ask` answered correctly |
+
+Changing a setting only needs a restart, not a new image - the same image works for any environment.
