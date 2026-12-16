@@ -34,3 +34,33 @@ Full output is in [test_results.md](test_results.md).
 - For the related question, retrieval returned FastAPI chunks that were close in topic but didn't cover deployment. The model refused instead of making something up, which is what the system prompt asked for.
 - The out-of-scope question's best distance was 0.891, much worse than the 0.52-0.53 of the other two. A distance cutoff around 0.8 could skip calling the model at all for questions like that.
 - The model didn't add the `[Source: ...]` citation even though the system prompt asked for it. A 1B model doesn't always follow formatting instructions, so a bigger model or showing the sources in the code would make citations reliable.
+
+## Guardrails (`guarded_rag.py`)
+
+`guarded_rag.py` reuses the same documents and collection and adds 4 guardrails:
+
+1. **Distance threshold** - only chunks with distance below 1.0 are sent to the LLM. If none pass, it returns "I don't have relevant information about that in my notes." without calling the LLM.
+2. **Confidence levels** - based on the best chunk's distance: high (< 0.5), medium (< 1.0), low (1.0 and up).
+3. **Stronger system prompt** - never make up information, say "I don't know" for anything missing, cite sources, ask for clarification on unclear questions.
+4. **Structured response** - every answer is a dictionary with `answer`, `sources`, `confidence`, `chunks_retrieved`, and `best_distance`.
+
+```bash
+python guarded_rag.py --test
+```
+
+### Results
+
+Full structured responses are in [guardrail_results.md](guardrail_results.md).
+
+| Type | Question | Best distance | Confidence | What happened |
+|---|---|---|---|---|
+| In-scope | How do I keep values between re-runs in Streamlit? | 0.523 | medium | Correct answer about `st.session_state` from streamlit.md |
+| Partially in-scope | How do I add JWT login to my FastAPI app and deploy it to AWS? | 0.430 | high | Answered the JWT part, but also wrote AWS Lambda deployment steps and a lot of code that are not in my notes |
+| Out-of-scope | What is the best recipe for chocolate chip cookies? | 0.891 | medium | Said "I don't know" and explained the context is about databases and Streamlit |
+| Ambiguous | How do I make it faster? | 0.800 | medium | Guessed it meant the embedding model, gave some tips not in my notes, then asked for more details |
+
+### What I learned
+
+- **Confidence measures retrieval, not the answer.** The partially in-scope question got "high" confidence because the JWT chunks matched well, but the model still made up the AWS part. A high score only means good chunks were found.
+- **A threshold of 1.0 is too loose for this data.** The cookie question's best chunk was 0.891, so it still passed the filter and only the system prompt stopped a bad answer. My real questions scored 0.43 to 0.52, so a threshold around 0.8 would block off-topic questions before they reach the LLM.
+- **The stronger prompt helped but didn't fully work with a 1B model.** It said "I don't know" for the cookie question and asked for clarification on the vague one, but it still added outside knowledge on the AWS question. A bigger model or a stricter check on the answer would help.
