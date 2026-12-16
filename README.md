@@ -136,3 +136,44 @@ How the Dockerfile is set up:
 ### Problem I hit: unpinned versions
 
 The first container built fine, but `/ingest` returned a 500 error. `docker logs` showed `'tokenizers.Tokenizer' object has no attribute 'enable_truncation'`. Because `requirements.txt` had no versions, the container installed the newest `tokenizers` (1.0.0), which removed a function that ChromaDB 1.5.9 still uses. My Mac had older versions, so it worked there. Pinning `chromadb==1.5.9` and `tokenizers==0.23.3` fixed it. This is why images should be built from pinned versions - otherwise the same Dockerfile can build a different, broken image later.
+
+## Docker Compose (`docker-compose.yml`)
+
+The backend and Ollama run as two connected containers.
+
+```bash
+docker compose up --build -d
+docker compose exec ollama ollama pull llama3.2:1b   # first time only
+# open http://localhost:8000/docs
+docker compose down                                  # containers removed, volumes kept
+```
+
+| Service | What it is | Port on my Mac |
+|---|---|---|
+| `backend` | My RAG FastAPI app, built from the Dockerfile | 8000 |
+| `ollama` | The official `ollama/ollama` image | 11435 (11434 is already used by the Ollama app on my Mac) |
+
+How it is set up:
+- **Environment variables** - the backend gets `OLLAMA_URL=http://ollama:11434`. Inside the Compose network the service name `ollama` works as a hostname, so this replaces the `host.docker.internal` setting from the single container. It also gets `OLLAMA_MODEL` and `CHROMA_PATH=/app/chroma_data`.
+- **Named volumes** - `chroma_data` holds the ChromaDB documents and `ollama_models` holds the downloaded model, so both survive `docker compose down`.
+- **depends_on** - the backend starts after the Ollama container.
+- `/health` now reports `"ollama": "connected"` and the document count, and there is a `GET /` root endpoint.
+
+`compose_test.sh` runs the whole check. My output (with download progress bars removed) is in [compose_log.txt](compose_log.txt).
+
+### Results
+
+| Step | Result |
+|---|---|
+| `docker compose up --build` | Built the backend, pulled `ollama/ollama`, created both volumes and the network, started both containers |
+| Pull `llama3.2:1b` into the Ollama container | 1.3 GB, stored in the `ollama_models` volume |
+| `GET /` | `{"message":"RAG API running","model":"llama3.2:1b"}` |
+| `GET /health` | `healthy`, `"ollama": "connected"`, `"ollama_url": "http://ollama:11434"` |
+| `POST /ingest` | 44 chunks from 6 files |
+| `POST /ask` "What does a JOIN do in SQL?" | Correct answer from databases_sql.txt, answered by the Ollama **container** |
+| Document count before restart | 44 |
+| `docker compose down` | Both containers and the network removed; both volumes still listed |
+| `docker compose up` again, no ingest | Started in seconds - no image or model download |
+| Document count after restart | **44** - the data survived in the `chroma_data` volume |
+
+The slow part was the first run only: downloading the `ollama/ollama` image and the 1.3 GB model at about 2 MB/s. The container can't see the model my Ollama app already has, so it needs its own copy - but because it is in a volume, it never downloads again.

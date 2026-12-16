@@ -1,0 +1,134 @@
+
+========== 1. docker compose up --build ==========
+ Image ollama/ollama Pulling 
+ 4cd80df08cb2 Pull complete 0B
+ ee7e2c49543c Pull complete 0B
+ 6f92be6759d3 Pull complete 0B
+ 5ff8181b17d2 Pull complete 0B
+ Image ollama/ollama Pulled 
+ Image my-rag-pipeline-backend Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 532B done
+#1 DONE 0.0s
+
+#2 [internal] load build definition from Dockerfile
+#2 transferring dockerfile: 932B done
+#2 DONE 0.0s
+
+#3 [internal] load metadata for docker.io/library/python:3.11-slim
+#3 DONE 0.0s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 117B done
+#4 DONE 0.0s
+
+#5 [internal] load build context
+#5 transferring context: 8.41kB done
+#5 DONE 0.0s
+
+#6 [1/7] FROM docker.io/library/python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34
+#6 resolve docker.io/library/python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34 done
+#6 DONE 0.0s
+
+#7 [3/7] RUN apt-get update && apt-get install -y --no-install-recommends     build-essential     && rm -rf /var/lib/apt/lists/*
+#7 CACHED
+
+#8 [4/7] COPY requirements.txt .
+#8 CACHED
+
+#9 [2/7] WORKDIR /app
+#9 CACHED
+
+#10 [5/7] RUN pip install --no-cache-dir -r requirements.txt
+#10 CACHED
+
+#11 [6/7] COPY my_rag.py my_rag_api.py ./
+#11 DONE 0.3s
+
+#12 [7/7] COPY docs/ ./docs/
+#12 DONE 0.0s
+
+#13 exporting to image
+#13 exporting layers 0.1s done
+#13 exporting manifest sha256:067cdb32d93436be84643c7026a5407b1216cb2f7e69927c5d9696d97604d507 done
+#13 exporting config sha256:081f0c2368567d7d227c603729808f932020ac63549d6ad01f7e9c3e4d5beca6 done
+#13 exporting attestation manifest sha256:4e5cf1a46b400f169d8668de6686ae3cb584f95bd1abb39ebc6b6d89282f296b done
+#13 exporting manifest list sha256:d6ef0401381442cd46759c338b7e0741234b7ce6f22d9186fceef567d53c04f2 done
+#13 naming to docker.io/library/my-rag-pipeline-backend:latest done
+#13 unpacking to docker.io/library/my-rag-pipeline-backend:latest done
+#13 DONE 0.1s
+
+#14 resolving provenance for metadata file
+#14 DONE 0.0s
+ Image my-rag-pipeline-backend Built 
+ Network my-rag-pipeline_default Creating 
+ Volume my-rag-pipeline_chroma_data Creating 
+ Volume my-rag-pipeline_ollama_models Creating 
+ Volume my-rag-pipeline_chroma_data Created 
+ Volume my-rag-pipeline_ollama_models Created 
+ Network my-rag-pipeline_default Created 
+ Container my-rag-pipeline-ollama-1 Creating 
+ Container my-rag-pipeline-ollama-1 Created 
+ Container my-rag-pipeline-backend-1 Creating 
+ Container my-rag-pipeline-backend-1 Created 
+ Container my-rag-pipeline-ollama-1 Starting 
+ Container my-rag-pipeline-ollama-1 Started 
+ Container my-rag-pipeline-backend-1 Starting 
+ Container my-rag-pipeline-backend-1 Started 
+NAME                        IMAGE                     COMMAND                  SERVICE   CREATED         STATUS         PORTS
+my-rag-pipeline-backend-1   my-rag-pipeline-backend   "uvicorn my_rag_api:…"   backend   2 seconds ago   Up 2 seconds   0.0.0.0:8000->8000/tcp, [::]:8000->8000/tcp
+my-rag-pipeline-ollama-1    ollama/ollama             "/bin/ollama serve"      ollama    2 seconds ago   Up 2 seconds   0.0.0.0:11435->11434/tcp, [::]:11435->11434/tcp
+
+========== 2. Pull the model into the Ollama container (first time only, about 1.3 GB) ==========
+verifying sha256 digest
+writing manifest
+success
+NAME           ID              SIZE      MODIFIED               
+llama3.2:1b    baf6a787fdff    1.3 GB    Less than a second ago    
+
+========== 3. GET / (root endpoint) ==========
+{"message":"RAG API running","model":"llama3.2:1b","docs":"/docs"}
+
+========== 4. GET /health ==========
+{"status":"healthy","chromadb":true,"ollama":"connected","model_available":true,"ollama_url":"http://ollama:11434","documents":0}
+
+========== 5. POST /ingest ==========
+{"documents":6,"chunks":44,"message":"Ingested 44 chunks from 6 files"}
+
+========== 6. POST /ask ==========
+{"answer":"A JOIN combines rows from two tables based on a related column, returning only rows that have a match in both tables. It is a way to link data between tables, allowing you to perform operations like filtering, sorting, and aggregating data.","sources":[{"text":"JOINs\nA JOIN combines rows from two tables based on a related column. An INNER JOIN returns only rows that have a match in both tables. A LEFT JOIN returns every row from the left table and fills in NULL when the right table has no match, which is useful for questions like which users have never placed an order. Joining on the foreign key to primary key relationship is the most common pattern.","source":"databases_sql.txt","distance":0.29},{"text":"Databases and SQL\nWhat a relational database is\nA relational database stores data in tables made of rows and columns. Each table holds one kind of thing, like users or orders. A row is one record and a column is one field of that record. SQLite stores the whole database in a single file, which makes it great for learning and small projects. PostgreSQL is a full database server used by most production applications.","source":"databases_sql.txt","distance":0.554},{"text":"Primary keys and foreign keys\nA primary key is a column that uniquely identifies each row, usually an id that counts up automatically. A foreign key is a column in one table that points to the primary key of another table. For example, an orders table has a user_id column that links each order to the user who placed it. Foreign keys are how relational databases connect data without copying it everywhere.","source":"databases_sql.txt","distance":0.567}],"confidence":"high"}
+
+========== 7. Document count before restart ==========
+{"chunk_count":44,"source_files":["databases_sql.txt","embeddings.md","fastapi.md","python_fundamentals.md","rest_apis.md","streamlit.md"],"llm_model":"llama3.2:1b","embedding_model":"all-MiniLM-L6-v2 (ChromaDB default)","collection":"documents"}
+
+========== 8. docker compose down (containers removed, volumes kept) ==========
+ Container my-rag-pipeline-backend-1 Stopping 
+ Container my-rag-pipeline-backend-1 Stopped 
+ Container my-rag-pipeline-backend-1 Removing 
+ Container my-rag-pipeline-backend-1 Removed 
+ Container my-rag-pipeline-ollama-1 Stopping 
+ Container my-rag-pipeline-ollama-1 Stopped 
+ Container my-rag-pipeline-ollama-1 Removing 
+ Container my-rag-pipeline-ollama-1 Removed 
+ Network my-rag-pipeline_default Removing 
+ Network my-rag-pipeline_default Removed 
+local     my-rag-pipeline_chroma_data
+local     my-rag-pipeline_ollama_models
+
+========== 9. docker compose up again (no ingest this time) ==========
+ Network my-rag-pipeline_default Creating 
+ Network my-rag-pipeline_default Created 
+ Container my-rag-pipeline-ollama-1 Creating 
+ Container my-rag-pipeline-ollama-1 Created 
+ Container my-rag-pipeline-backend-1 Creating 
+ Container my-rag-pipeline-backend-1 Created 
+ Container my-rag-pipeline-ollama-1 Starting 
+ Container my-rag-pipeline-ollama-1 Started 
+ Container my-rag-pipeline-backend-1 Starting 
+ Container my-rag-pipeline-backend-1 Started 
+
+========== 10. Document count after restart ==========
+{"chunk_count":44,"source_files":["databases_sql.txt","embeddings.md","fastapi.md","python_fundamentals.md","rest_apis.md","streamlit.md"],"llm_model":"llama3.2:1b","embedding_model":"all-MiniLM-L6-v2 (ChromaDB default)","collection":"documents"}
+{"status":"healthy","chromadb":true,"ollama":"connected","model_available":true,"ollama_url":"http://ollama:11434","documents":44}
+
+========== Done. The stack is running: backend at http://localhost:8000/docs ==========
