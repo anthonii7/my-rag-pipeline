@@ -14,7 +14,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 # Copy the application code and documents
-COPY my_rag.py my_rag_api.py ./
+COPY config.py my_rag.py my_rag_api.py ./
 COPY docs/ ./docs/
 
 # Inside a container, "localhost" is the container itself.

@@ -19,14 +19,15 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, field_validator
 
+from config import settings
 from my_rag import load_documents
 
-# --- Config ---
-OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434")
-MODEL = os.getenv("OLLAMA_MODEL", "llama3.2:1b")
-DB_PATH = os.getenv("CHROMA_PATH", "./rag_api_db")
-DOCS_DIR = "docs"
-COLLECTION_NAME = "documents"
+# --- Config (all values come from config.py / environment variables) ---
+OLLAMA_URL = settings.OLLAMA_URL
+MODEL = settings.MODEL_NAME
+DB_PATH = settings.CHROMA_PATH
+DOCS_DIR = settings.DOCS_DIRECTORY
+COLLECTION_NAME = settings.COLLECTION_NAME
 EMBEDDING_MODEL = "all-MiniLM-L6-v2 (ChromaDB default)"
 
 HIGH_CONFIDENCE = 0.5
@@ -59,8 +60,8 @@ def get_collection():
 class AskRequest(BaseModel):
     question: str = Field(..., min_length=1, max_length=500,
                           examples=["How do I keep values between re-runs in Streamlit?"])
-    n_results: int = Field(3, ge=1, le=10)
-    max_distance: float = Field(1.0, gt=0, le=2)
+    n_results: int = Field(settings.MAX_RESULTS, ge=1, le=10)
+    max_distance: float = Field(settings.CONFIDENCE_THRESHOLD, gt=0, le=2)
 
     @field_validator("question")
     @classmethod

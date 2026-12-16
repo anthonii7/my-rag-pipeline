@@ -3,11 +3,8 @@ services:
     build: .
     ports:
       - "8000:8000"
-    environment:
-      # inside the Compose network, the service name "ollama" is the hostname
-      - OLLAMA_URL=http://ollama:11434
-      - OLLAMA_MODEL=llama3.2:1b
-      - CHROMA_PATH=/app/chroma_data
+    # all settings come from .env (copy .env.example to .env)
+    env_file: .env
     volumes:
       - chroma_data:/app/chroma_data
     depends_on:
