@@ -1,10 +1,9 @@
 __pycache__
-  *.pyc
-  .git
-  .env
-  venv
-  chroma_data
-  rag_chroma
-  rag_api_db
-  .DS_Store
-  
+*.pyc
+.git
+.env
+venv
+chroma_data
+rag_chroma
+rag_api_db
+.DS_Store
