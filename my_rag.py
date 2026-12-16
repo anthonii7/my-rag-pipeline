@@ -12,7 +12,7 @@ import sys
 import chromadb
 import requests
 
-OLLAMA_URL = "http://localhost:11434"
+OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434")  # set OLLAMA_URL to use Ollama on another computer
 MODEL = "llama3.2:1b"
 DOCS_DIR = "docs"
 CHROMA_PATH = "./rag_chroma"
