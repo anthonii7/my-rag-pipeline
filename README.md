@@ -99,3 +99,40 @@ uvicorn my_rag_api:app --reload
 | `POST /ask` "How do I keep values between re-runs in Streamlit?" | 200 | Correct `st.session_state` answer, top source streamlit.md (0.523), confidence medium |
 | `POST /ask` cookie recipe with `max_distance` 0.8 | 200 | "I don't have relevant information about that in my notes." - no sources, LLM not called |
 | `POST /ask` with a blank question | 422 | "Question cannot be empty" |
+
+## Docker (`Dockerfile`)
+
+The RAG API runs in a container built from `python:3.11-slim`.
+
+```bash
+docker build -t my-rag-api .
+docker run -p 8000:8000 my-rag-api
+# open http://localhost:8000/docs, call POST /ingest, then POST /ask
+```
+
+How the Dockerfile is set up:
+- Installs `build-essential` for packages that compile during install
+- Copies `requirements.txt` **before** the code and runs `pip install --no-cache-dir`, so the slow install layer stays cached when only the code changes
+- Copies `my_rag.py`, `my_rag_api.py`, and `docs/`
+- Sets `OLLAMA_URL=http://host.docker.internal:11434` - inside a container `localhost` is the container itself, so this is how it reaches the Ollama app on my Mac
+- Exposes port 8000 and runs uvicorn on `0.0.0.0` so it accepts connections from outside the container
+
+`.dockerignore` keeps `__pycache__`, `*.pyc`, `.git`, `.env`, `venv`, the ChromaDB folders, and `.DS_Store` out of the image.
+
+`docker_build_test.sh` builds the image, checks caching, runs the container, and tests it. My full output is in [docker_build_log.txt](docker_build_log.txt).
+
+### Results
+
+| Check | Result |
+|---|---|
+| First build | 1m 28s (2m 28s the very first time, including `build-essential`) |
+| Rebuild after changing only a comment in the code | **0.7s** - `apt-get`, `COPY requirements.txt`, and `pip install` were all `CACHED`; only the two `COPY` steps for the code ran again |
+| Image size | 1.29 GB on disk (281 MB compressed) |
+| `GET /health` from the container | `healthy` - ChromaDB, Ollama (through host.docker.internal), and the model |
+| `POST /ingest` | 44 chunks from 6 files |
+| `POST /ask` | Correct `st.session_state` answer with 3 sources from streamlit.md |
+| Swagger UI at localhost:8000/docs | `/ingest`, `/stats`, and `/ask` ("What does a JOIN do in SQL?") all returned 200 |
+
+### Problem I hit: unpinned versions
+
+The first container built fine, but `/ingest` returned a 500 error. `docker logs` showed `'tokenizers.Tokenizer' object has no attribute 'enable_truncation'`. Because `requirements.txt` had no versions, the container installed the newest `tokenizers` (1.0.0), which removed a function that ChromaDB 1.5.9 still uses. My Mac had older versions, so it worked there. Pinning `chromadb==1.5.9` and `tokenizers==0.23.3` fixed it. This is why images should be built from pinned versions - otherwise the same Dockerfile can build a different, broken image later.
