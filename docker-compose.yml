@@ -1,0 +1,26 @@
+services:
+  backend:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      # inside the Compose network, the service name "ollama" is the hostname
+      - OLLAMA_URL=http://ollama:11434
+      - OLLAMA_MODEL=llama3.2:1b
+      - CHROMA_PATH=/app/chroma_data
+    volumes:
+      - chroma_data:/app/chroma_data
+    depends_on:
+      - ollama
+
+  ollama:
+    image: ollama/ollama
+    ports:
+      # 11435 on my Mac, because the Ollama app already uses 11434
+      - "11435:11434"
+    volumes:
+      - ollama_models:/root/.ollama
+
+volumes:
+  chroma_data:
+  ollama_models:

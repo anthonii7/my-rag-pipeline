@@ -8,6 +8,7 @@ Endpoints:
     POST /ingest  - load the docs/ folder into ChromaDB
     GET  /stats   - chunk count, source files, and model info
     GET  /health  - is ChromaDB working and is Ollama running?
+    GET  /        - simple check that the API is up
 """
 
 import os
@@ -23,7 +24,7 @@ from my_rag import load_documents
 # --- Config ---
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434")
 MODEL = os.getenv("OLLAMA_MODEL", "llama3.2:1b")
-DB_PATH = "./rag_api_db"
+DB_PATH = os.getenv("CHROMA_PATH", "./rag_api_db")
 DOCS_DIR = "docs"
 COLLECTION_NAME = "documents"
 EMBEDDING_MODEL = "all-MiniLM-L6-v2 (ChromaDB default)"
@@ -99,8 +100,10 @@ class StatsResponse(BaseModel):
 class HealthResponse(BaseModel):
     status: str
     chromadb: bool
-    ollama: bool
+    ollama: str
     model_available: bool
+    ollama_url: str
+    documents: int
 
 
 # --- RAG logic ---
@@ -200,8 +203,9 @@ def stats():
 @app.get("/health", response_model=HealthResponse)
 def health():
     """Checks ChromaDB and Ollama. Status is "healthy" only if both work."""
+    documents = 0
     try:
-        get_collection().count()
+        documents = get_collection().count()
         chroma_ok = True
     except Exception:
         chroma_ok = False
@@ -216,4 +220,12 @@ def health():
         pass
 
     status = "healthy" if chroma_ok and ollama_ok and model_ok else "degraded"
-    return HealthResponse(status=status, chromadb=chroma_ok, ollama=ollama_ok, model_available=model_ok)
+    return HealthResponse(status=status, chromadb=chroma_ok,
+                          ollama="connected" if ollama_ok else "unavailable",
+                          model_available=model_ok, ollama_url=OLLAMA_URL, documents=documents)
+
+
+@app.get("/")
+def root():
+    """Simple check that the API is running."""
+    return {"message": "RAG API running", "model": MODEL, "docs": "/docs"}
