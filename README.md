@@ -64,3 +64,38 @@ Full structured responses are in [guardrail_results.md](guardrail_results.md).
 - **Confidence measures retrieval, not the answer.** The partially in-scope question got "high" confidence because the JWT chunks matched well, but the model still made up the AWS part. A high score only means good chunks were found.
 - **A threshold of 1.0 is too loose for this data.** The cookie question's best chunk was 0.891, so it still passed the filter and only the system prompt stopped a bad answer. My real questions scored 0.43 to 0.52, so a threshold around 0.8 would block off-topic questions before they reach the LLM.
 - **The stronger prompt helped but didn't fully work with a 1B model.** It said "I don't know" for the cookie question and asked for clarification on the vague one, but it still added outside knowledge on the AWS question. A bigger model or a stricter check on the answer would help.
+
+## RAG API (`my_rag_api.py`)
+
+The pipeline served with FastAPI, with Pydantic schemas for every request and response and CORS turned on for a frontend.
+
+```bash
+pip install -r requirements.txt
+uvicorn my_rag_api:app --reload
+# open http://localhost:8000/docs
+```
+
+| Endpoint | What it does |
+|---|---|
+| `POST /ask` | Takes `question`, `n_results` (1-10), `max_distance`. Returns `answer`, `sources` (text, file, distance), and `confidence` |
+| `POST /ingest` | Loads `docs/` into ChromaDB (upsert, so it is safe to run again) |
+| `GET /stats` | Chunk count, source files, LLM model, embedding model |
+| `GET /health` | Checks ChromaDB, Ollama, and that the model is pulled. Returns `healthy` or `degraded` |
+
+**Error handling:**
+- Ollama not running → `503 Service Unavailable` with a message to start Ollama
+- No documents ingested → `/ask` returns "No documents have been ingested yet. Call POST /ingest first."
+- Empty or blank question → `422` validation error from the Pydantic validator
+- No chunks under `max_distance` → "I don't have relevant information about that in my notes." without calling the LLM
+
+### Swagger UI test results (llama3.2:1b)
+
+| Test | Status | Result |
+|---|---|---|
+| `GET /health` | 200 | `healthy` - ChromaDB, Ollama, and the model all available |
+| `POST /ask` before ingesting | 200 | "No documents have been ingested yet. Call POST /ingest first." |
+| `POST /ingest` | 200 | 44 chunks from 6 files |
+| `GET /stats` | 200 | 44 chunks, 6 source files, llama3.2:1b |
+| `POST /ask` "How do I keep values between re-runs in Streamlit?" | 200 | Correct `st.session_state` answer, top source streamlit.md (0.523), confidence medium |
+| `POST /ask` cookie recipe with `max_distance` 0.8 | 200 | "I don't have relevant information about that in my notes." - no sources, LLM not called |
+| `POST /ask` with a blank question | 422 | "Question cannot be empty" |
